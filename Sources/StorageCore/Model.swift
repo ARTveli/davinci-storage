@@ -30,6 +30,8 @@ public struct Project: Hashable, Sendable {
     public var proxyRoots: Set<String>
     /// Magic Mask folders as set in Project Settings (without the "/Magic Mask" suffix).
     public var configuredMaskRoots: Set<String> = []
+    /// `SM_Project.ProjectVersion` — the database format; nil when the column is missing.
+    public var formatVersion: Int?
 
     public init(id: String, name: String, library: String, dbURL: URL, lastModified: Date,
                 stillIDs: Set<String>, magicMaskDirs: Set<String>,
@@ -69,10 +71,13 @@ public struct ResolveConfig: Sendable {
     public let backupRoot: URL?
     /// Non-disk (e.g. PostgreSQL) libraries that are not scanned.
     public let skippedLibraries: [String]
-    public init(libraries: [Library], backupRoot: URL?, skippedLibraries: [String] = []) {
+    /// Libraries named in `recentprojects.conf` (may include disconnected ones).
+    public let recentLibraries: [String]
+    public init(libraries: [Library], backupRoot: URL?, skippedLibraries: [String] = [], recentLibraries: [String] = []) {
         self.libraries = libraries
         self.backupRoot = backupRoot
         self.skippedLibraries = skippedLibraries
+        self.recentLibraries = recentLibraries
     }
 }
 

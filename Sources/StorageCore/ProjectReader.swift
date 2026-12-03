@@ -70,6 +70,10 @@ public enum ProjectReader {
                                   lastModified: modified, stillIDs: stills, magicMaskDirs: masks,
                                   cacheRoots: folders.cacheRoots, proxyRoots: folders.proxyRoots)
             project.configuredMaskRoots = folders.magicMaskRoots
+            // Format version: a missing column is not a read error here — the scan reports it as "unknown format".
+            _ = query(db, "SELECT ProjectVersion FROM SM_Project LIMIT 1") { stmt in
+                if sqlite3_column_type(stmt, 0) != SQLITE_NULL { project.formatVersion = Int(sqlite3_column_int64(stmt, 0)) }
+            }
             return .success(project)
         }
     }

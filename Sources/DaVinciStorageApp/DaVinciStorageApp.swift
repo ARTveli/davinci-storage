@@ -33,6 +33,8 @@ struct DaVinciStorageApp: App {
                 Button("Сканувати знову") { model.rescan() }
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(model.isScanning)
+                Button("Перевірка сумісності…") { model.showingCompatibility = true }
+                    .disabled(model.result == nil)
             }
         }
     }
@@ -85,6 +87,7 @@ struct ContentView: View {
             .toolbar { MainToolbar() }
         }
         .sheet(isPresented: $model.confirming) { ConfirmSheet() }
+        .sheet(isPresented: $model.showingCompatibility) { CompatibilitySheet().environmentObject(model) }
         .alert("Готово", isPresented: Binding(get: { model.lastClean != nil }, set: { if !$0 { model.lastClean = nil } })) {
             Button("OK") { model.lastClean = nil }
         } message: {
@@ -185,6 +188,12 @@ struct Banners: View {
                        title: "DaVinci Resolve відкритий — очищення вимкнено",
                        lines: ["Закрий DaVinci, щоб безпечно перемістити файли в Кошик."])
             }
+            if model.result != nil && model.needsCompatibilityCheck {
+                Notice(icon: "checkmark.shield", tint: .blue,
+                       title: "DaVinci Resolve \(model.resolveVersion) — програму з ним ще не перевірено",
+                       lines: ["Перевірка лише читає бази й нічого не змінює. Робиться один раз після кожного оновлення DaVinci."],
+                       action: ("Перевірити сумісність", { model.showingCompatibility = true }))
+            }
             if let r = model.result?.report, r.isUncertain {
                 Notice(icon: "exclamationmark.triangle.fill", tint: .orange,
                        title: "«Видалене» може бути неточним",
@@ -199,6 +208,7 @@ struct Notice: View {
     let tint: Color
     let title: String
     let lines: [String]
+    var action: (String, () -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -208,6 +218,7 @@ struct Notice: View {
                 ForEach(lines, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
             }
             Spacer()
+            if let (title, run) = action { Button(title, action: run).controlSize(.small) }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(tint.opacity(0.12))

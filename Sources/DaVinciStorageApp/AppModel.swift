@@ -15,9 +15,17 @@ final class AppModel: ObservableObject {
     /// Outcome of the library backup made before the last cleanup (folder name or error text).
     @Published var lastBackupNote: String?
     @Published var settings = StorageSettings.load() {
-        didSet { settings.save(); if oldValue.keepProjectBackups != settings.keepProjectBackups
-                    || oldValue.protectedProjectIDs != settings.protectedProjectIDs { rebuildItems() } }
+        didSet {
+            settings.save()
+            if oldValue.extraLibraries != settings.extraLibraries || oldValue.ignoredLibraries != settings.ignoredLibraries {
+                rescan()
+            } else if oldValue.keepProjectBackups != settings.keepProjectBackups
+                        || oldValue.protectedProjectIDs != settings.protectedProjectIDs { rebuildItems() }
+        }
     }
+    /// Installed DaVinci version, e.g. "Studio 21.2.1" (re-read when Resolve quits — it may have been updated).
+    @Published private(set) var resolveVersion = LibraryBackup.resolveVersion()
+    @Published var showingCompatibility = false
     /// Old snapshots of unprotected projects' backups (per settings.keepProjectBackups).
     @Published private(set) var trimItems: [StorageItem] = []
 
@@ -50,6 +58,7 @@ final class AppModel: ObservableObject {
         refreshResolveRunning()
         if wasRunning && !resolveRunning {
             selected = []
+            resolveVersion = LibraryBackup.resolveVersion()
             rescan()
         }
     }
@@ -61,8 +70,9 @@ final class AppModel: ObservableObject {
     func rescan() {
         guard !isScanning else { return }
         isScanning = true
+        let s = settings
         Task.detached(priority: .userInitiated) {
-            let r = scanAll()
+            let r = scanAll(extraLibraries: s.extraLibraries, ignoredLibraries: s.ignoredLibraries)
             await MainActor.run { self.apply(r) }
         }
     }
@@ -138,6 +148,26 @@ final class AppModel: ObservableObject {
 
     var isUncertain: Bool { result?.report.isUncertain ?? true }
 
+    // MARK: compatibility
+
+    /// True until «Перевірка сумісності» has passed on the installed DaVinci version.
+    var needsCompatibilityCheck: Bool { settings.checkedResolveVersion != resolveVersion }
+
+    var compatibility: [CompatibilityCheck] {
+        guard let r = result else { return [] }
+        return compatibilityChecks(r, resolveVersion: resolveVersion)
+    }
+
+    /// Remembers the version only when every check passed (otherwise the reminder stays).
+    func finishCompatibilityCheck() {
+        let checks = compatibility
+        if !checks.isEmpty && checks.allSatisfy({ $0.ok }) { settings.checkedResolveVersion = resolveVersion }
+        showingCompatibility = false
+    }
+
+    /// Libraries named in recent projects that are neither connected nor handled in settings.
+    var disconnectedLibraries: [String] { result?.disconnectedLibraries ?? [] }
+
     /// Items from leftover groups whose "deleted" status could not be proven.
     var uncertainURLs: Set<URL> {
         guard let r = result?.report else { return [] }
@@ -164,7 +194,7 @@ final class AppModel: ObservableObject {
         selected = []
         isScanning = true
         Task.detached(priority: .userInitiated) {
-            let fresh = scanAll()
+            let fresh = scanAll(extraLibraries: s.extraLibraries, ignoredLibraries: s.ignoredLibraries)
             var freshItems: [URL: StorageItem] = [:]
             for it in fresh.selectableItems(keepProjectBackups: s.keepProjectBackups, protected: s.protectedProjectIDs) {
                 freshItems[it.url] = it

@@ -9,6 +9,9 @@ struct ServiceView: View {
         if it.url.lastPathComponent == ".LUT" {
             return "Скомпільовані копії твоїх LUT і мініатюри для LUT-браузера. DaVinci відтворить цей кеш сам, коли LUT знадобиться. Назавжди зменшити його можна лише прибравши непотрібні LUT-паки з основної папки LUT."
         }
+        if it.url.lastPathComponent == "com.blackmagic-design.DaVinciResolve" {
+            return "Майже весь обсяг — кеш моделей машинного навчання macOS (com.apple.e5rt): скомпільовані під твій Mac нейромережі для AI-функцій DaVinci (Magic Mask тощо). Безпечно видаляти, коли DaVinci закритий: macOS збере кеш знову, тож перше використання AI-інструментів після цього буде повільнішим, і кеш поступово виросте до попереднього розміру."
+        }
         return "Тимчасові файли DaVinci Resolve. Безпечно видаляти, коли програма закрита."
     }
 
@@ -37,18 +40,6 @@ struct ServiceView: View {
                 }
             } header: {
                 Text("Кеші, які DaVinci створює сам")
-            }
-            Section {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "icloud.and.arrow.up").font(.title2).foregroundStyle(.secondary).frame(width: 28)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Frame.io").font(.headline)
-                        Text("Папку ще не знайдено — з'явиться після першого рендеру в Frame.io.")
-                            .font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 6)
-                .padding(.leading, 30)
             }
         }
     }

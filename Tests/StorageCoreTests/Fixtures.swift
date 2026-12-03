@@ -18,16 +18,21 @@ func makeFile(_ url: URL, bytes: Int = 4096) -> URL {
 
 /// Minimal stand-in for a Resolve Project.db with the tables the reader uses.
 func makeProjectDB(at url: URL, id: String, name: String, lastMod: Int64,
-                   stillIDs: [String] = [], clipBlobs: [[UInt8]] = []) throws {
+                   stillIDs: [String] = [], clipBlobs: [[UInt8]] = [], formatVersion: Int? = 17) throws {
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     var db: OpaquePointer?
     guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw NSError(domain: "fixture", code: 1) }
     defer { sqlite3_close(db) }
     func exec(_ sql: String) { sqlite3_exec(db, sql, nil, nil, nil) }
-    exec("CREATE TABLE SM_Project (SM_Project_id uuid, ProjectName varchar, LastModTimeInSecs bigint)")
+    if let v = formatVersion {
+        exec("CREATE TABLE SM_Project (SM_Project_id uuid, ProjectName varchar, LastModTimeInSecs bigint, ProjectVersion integer)")
+        exec("INSERT INTO SM_Project VALUES ('\(id)', '\(name)', \(lastMod), \(v))")
+    } else {
+        exec("CREATE TABLE SM_Project (SM_Project_id uuid, ProjectName varchar, LastModTimeInSecs bigint)")
+        exec("INSERT INTO SM_Project VALUES ('\(id)', '\(name)', \(lastMod))")
+    }
     exec("CREATE TABLE \"Gallery::GyStill\" (\"Gallery::GyStill_id\" uuid)")
     exec("CREATE TABLE BtVideoInfo (Clip blob)")
-    exec("INSERT INTO SM_Project VALUES ('\(id)', '\(name)', \(lastMod))")
     for s in stillIDs { exec("INSERT INTO \"Gallery::GyStill\" VALUES ('\(s)')") }
     let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     for blob in clipBlobs {

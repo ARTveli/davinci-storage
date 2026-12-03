@@ -137,7 +137,7 @@ func makeLibrary(_ root: URL, name: String, files: [String: Int]) -> Library {
         let plist: [String: Any] = ["CFBundleShortVersionString": "21.2.0"]
         try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
             .write(to: contents.appendingPathComponent("Info.plist"))
-        #expect(LibraryBackup.resolveVersion(appsDir: apps) == "21.2.0")
+        #expect(LibraryBackup.resolveVersion(appsDir: apps, licenseDir: makeTempDir()) == "21.2.0")
         #expect(LibraryBackup.resolveVersion(appsDir: makeTempDir()) == "невідома версія")
     }
 }

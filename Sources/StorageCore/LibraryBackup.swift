@@ -27,17 +27,27 @@ public enum LibraryBackup {
         }
     }
 
-    /// Version of the installed DaVinci Resolve (free or Studio), or «невідома версія».
-    public static func resolveVersion(appsDir: URL = URL(fileURLWithPath: "/Applications")) -> String {
+    /// Where Resolve keeps its activation file; Studio has `.davinciresolvestudio_*.lic` there (verified on 21.2.1).
+    public static let defaultLicenseDir = Locations.systemResolve.appendingPathComponent(".license", isDirectory: true)
+
+    /// "21.2.1", or "Studio 21.2.1" when a Studio licence is installed. The free and Studio apps share
+    /// one bundle name, so the edition comes from the licence file.
+    public static func resolveVersion(appsDir: URL = URL(fileURLWithPath: "/Applications"),
+                                      licenseDir: URL = defaultLicenseDir) -> String {
         let candidates = ["DaVinci Resolve/DaVinci Resolve.app", "DaVinci Resolve Studio/DaVinci Resolve Studio.app",
                           "DaVinci Resolve.app", "DaVinci Resolve Studio.app"]
         for c in candidates {
             let plist = appsDir.appendingPathComponent(c).appendingPathComponent("Contents/Info.plist")
             if let dict = NSDictionary(contentsOf: plist), let v = dict["CFBundleShortVersionString"] as? String, !v.isEmpty {
-                return v
+                return isStudio(licenseDir: licenseDir) ? "Studio " + v : v
             }
         }
         return "невідома версія"
+    }
+
+    static func isStudio(licenseDir: URL) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: licenseDir.path)) ?? []
+        return names.contains { $0.lowercased().contains("studio") && $0.lowercased().hasSuffix(".lic") }
     }
 
     /// "2026-11-11 20-05 · DaVinci Resolve 21.2.0"
