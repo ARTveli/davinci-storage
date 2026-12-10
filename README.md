@@ -99,7 +99,7 @@ Tests:
 swift test
 ```
 
-Regenerate the icon: `swift scripts/make-icon.swift`.
+Change the icon: replace `Resources/AppIcon-1024.png` (1024×1024, transparent background), then run `swift scripts/make-icon.swift` and `scripts/build-app.sh`.
 
 ### Project layout
 
@@ -200,7 +200,7 @@ swift run davinci-storage check   # код виходу 0 — усе ✓, 2 — 
 swift test
 ```
 
-Перемалювати іконку: `swift scripts/make-icon.swift`.
+Змінити іконку: замінити `Resources/AppIcon-1024.png` (1024×1024, прозорий фон), потім запустити `swift scripts/make-icon.swift` і `scripts/build-app.sh`.
 
 ### Структура
 
