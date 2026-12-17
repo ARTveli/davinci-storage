@@ -37,7 +37,16 @@ if args.first == "report" {
     } catch {
         print((error as? ProjectArchive.ArchiveError)?.message ?? "\(error)"); exit(1)
     }
+} else if args.first == "restore", args.count >= 2 {
+    // davinci-storage restore <папка архіву> — те саме, що «Відновити з архіву…».
+    do {
+        let plan = try ProjectRestore.plan(archive: URL(fileURLWithPath: Array(args)[1]))
+        let out = try ProjectRestore.restore(plan, libraryRoots: scan().libraryRoots, progress: { print("… \($0)") })
+        for o in out { print("↩︎ \(o.entry.destination.path): повернуто \(o.restored), вже були \(o.skipped)") }
+    } catch {
+        print((error as? ProjectRestore.RestoreError)?.message ?? "\(error)"); exit(1)
+    }
 } else {
-    print("Використання: davinci-storage report | check | archive <проєкт> [папка]")
+    print("Використання: davinci-storage report | check | archive <проєкт> [папка] | restore <папка архіву>")
     exit(args.isEmpty ? 0 : 1)
 }

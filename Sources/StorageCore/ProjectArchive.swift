@@ -138,7 +138,9 @@ public enum ProjectArchive {
         let data = out.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         guard p.terminationStatus == 0 else { throw ArchiveError.verificationFailed("\(zip.lastPathComponent) не читається") }
-        return (String(data: data, encoding: .utf8) ?? "").split(whereSeparator: \.isNewline).map(String.init)
+        // Lossy decoding: unzip's listing mangles some non-ASCII (Cyrillic) bytes, which made the whole
+        // listing unreadable and every Cyrillic file name a failed verification. Only lines are counted.
+        return String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init)
     }
 
     /// Every source file must be in the ZIP, and the ZIP's data must pass `unzip -t` (CRC of every file).

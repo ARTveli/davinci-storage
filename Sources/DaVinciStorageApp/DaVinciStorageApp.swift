@@ -33,6 +33,8 @@ struct DaVinciStorageApp: App {
                 Button("Сканувати знову") { model.rescan() }
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(model.isScanning)
+                Button("Відновити з архіву…") { model.chooseArchiveToRestore() }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
                 Button("Перевірка сумісності…") { model.showingCompatibility = true }
                     .disabled(model.result == nil)
             }
@@ -89,6 +91,7 @@ struct ContentView: View {
         .sheet(isPresented: $model.confirming) { ConfirmSheet() }
         .sheet(isPresented: $model.showingCompatibility) { CompatibilitySheet().environmentObject(model) }
         .sheet(isPresented: $model.showingArchive) { ArchiveSheet().environmentObject(model) }
+        .sheet(isPresented: $model.showingRestore) { RestoreSheet().environmentObject(model) }
         .alert("Готово", isPresented: Binding(get: { model.lastClean != nil }, set: { if !$0 { model.lastClean = nil } })) {
             Button("OK") { model.lastClean = nil }
         } message: {
@@ -232,7 +235,10 @@ struct StatusBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if let a = model.archiving {
+            if let r = model.restoring {
+                ProgressView().controlSize(.small)
+                Text("Відновлюю \(r)…").foregroundStyle(.secondary)
+            } else if let a = model.archiving {
                 ProgressView().controlSize(.small)
                 Text("Архівую \(a)…").foregroundStyle(.secondary)
             } else if model.isScanning {

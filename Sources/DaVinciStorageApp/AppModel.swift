@@ -31,6 +31,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var archiveResult: ProjectArchive.Result?
     @Published private(set) var archiveError: String?
     @Published var showingArchive = false
+    /// «Відновити з архіву»: the plan read from ШЛЯХИ.txt, progress, outcome.
+    @Published private(set) var restorePlan: [ProjectRestore.Entry] = []
+    @Published private(set) var restoreFolder: URL?
+    @Published private(set) var restoring: String?
+    @Published private(set) var restoreOutcomes: [ProjectRestore.Outcome]?
+    @Published private(set) var restoreError: String?
+    @Published var showingRestore = false
     /// Old snapshots of unprotected projects' backups (per settings.keepProjectBackups).
     @Published private(set) var trimItems: [StorageItem] = []
 
@@ -186,6 +193,50 @@ final class AppModel: ObservableObject {
         showingArchive = false
         selected = Set(r.trashable.map(\.url))
         trashSelected()
+    }
+
+    // MARK: restore from archive
+
+    /// Lets the user pick an archive folder (or its ШЛЯХИ.txt) and shows what goes where.
+    func chooseArchiveToRestore() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [.plainText]
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.message = "Вибери папку архіву проєкту (з ШЛЯХИ.txt) або сам ШЛЯХИ.txt"
+        panel.prompt = "Вибрати"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        restoreOutcomes = nil
+        restoreError = nil
+        do {
+            restorePlan = try ProjectRestore.plan(archive: url)
+            restoreFolder = url.pathExtension.lowercased() == "txt" ? url.deletingLastPathComponent() : url
+            if restorePlan.isEmpty { restoreError = "В ШЛЯХИ.txt не знайдено жодної папки для відновлення." }
+        } catch {
+            restorePlan = []
+            restoreError = (error as? ProjectRestore.RestoreError)?.message ?? error.localizedDescription
+        }
+        showingRestore = true
+    }
+
+    var canRestore: Bool { !resolveRunning && !isScanning && restoring == nil && archiving == nil && !restorePlan.isEmpty }
+
+    func runRestore() {
+        guard canRestore else { return }
+        let plan = restorePlan
+        let libs = result?.libraryRoots ?? []
+        restoring = "…"
+        Task.detached(priority: .userInitiated) {
+            do {
+                let out = try ProjectRestore.restore(plan, libraryRoots: libs,
+                                                     progress: { part in Task { @MainActor in self.restoring = part } })
+                await MainActor.run { self.restoring = nil; self.restoreOutcomes = out; self.rescan() }
+            } catch {
+                let msg = (error as? ProjectRestore.RestoreError)?.message ?? error.localizedDescription
+                await MainActor.run { self.restoring = nil; self.restoreError = msg; self.rescan() }
+            }
+        }
     }
 
     // MARK: compatibility
