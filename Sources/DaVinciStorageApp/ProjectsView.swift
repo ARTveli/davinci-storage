@@ -104,6 +104,12 @@ struct ProjectInspector: View {
                             Label("Не чіпати", systemImage: "lock")
                         }
                         .help("Автовибір («Позначити старі», «старі бекапи») ніколи не вибиратиме цей проєкт")
+                        Button { model.archive(row) } label: {
+                            Label("Архівувати проєкт…", systemImage: "archivebox")
+                        }
+                        .disabled(!model.canArchive || row.items.isEmpty)
+                        .help(model.resolveRunning ? "Закрий DaVinci, щоб архівувати"
+                              : "Кеш, Magic Mask, бекапи, стіли й проксі — окремими ZIP у «Завантаження» + ШЛЯХИ.txt")
                     }
                     .padding(.vertical, 4)
                 }

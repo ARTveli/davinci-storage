@@ -26,6 +26,11 @@ final class AppModel: ObservableObject {
     /// Installed DaVinci version, e.g. "Studio 21.2.1" (re-read when Resolve quits — it may have been updated).
     @Published private(set) var resolveVersion = LibraryBackup.resolveVersion()
     @Published var showingCompatibility = false
+    /// «Архівувати проєкт»: progress text while running, then the result (or error) shown in a sheet.
+    @Published private(set) var archiving: String?
+    @Published private(set) var archiveResult: ProjectArchive.Result?
+    @Published private(set) var archiveError: String?
+    @Published var showingArchive = false
     /// Old snapshots of unprotected projects' backups (per settings.keepProjectBackups).
     @Published private(set) var trimItems: [StorageItem] = []
 
@@ -147,6 +152,41 @@ final class AppModel: ObservableObject {
     }
 
     var isUncertain: Bool { result?.report.isUncertain ?? true }
+
+    // MARK: project archive
+
+    var canArchive: Bool { !resolveRunning && !isScanning && archiving == nil }
+
+    /// Zips the project's leftovers into ~/Downloads (one ZIP per category + ШЛЯХИ.txt). Sources stay untouched.
+    func archive(_ row: ProjectRow) {
+        guard canArchive else { return }
+        let name = row.project.name
+        archiving = name
+        archiveResult = nil
+        archiveError = nil
+        let names = Dictionary((result?.report.rows ?? []).map { ($0.id, $0.project.name) }, uniquingKeysWith: { a, _ in a })
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+        Task.detached(priority: .userInitiated) {
+            do {
+                let r = try ProjectArchive.create(row: row, projectNames: names, into: downloads, date: Date(),
+                                                  progress: { part in Task { @MainActor in self.archiving = "\(name) · \(part)" } })
+                await MainActor.run { self.archiving = nil; self.archiveResult = r; self.showingArchive = true }
+            } catch {
+                let msg = (error as? ProjectArchive.ArchiveError)?.message ?? error.localizedDescription
+                await MainActor.run { self.archiving = nil; self.archiveError = msg; self.showingArchive = true }
+            }
+        }
+    }
+
+    /// After archiving: originals owned only by this project go to the Trash through the normal cleanup
+    /// (fresh re-scan, library backup first). Shared items stay.
+    func trashArchivedOriginals() {
+        guard let r = archiveResult else { return }
+        showingArchive = false
+        selected = Set(r.trashable.map(\.url))
+        trashSelected()
+    }
 
     // MARK: compatibility
 

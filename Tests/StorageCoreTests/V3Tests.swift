@@ -160,3 +160,19 @@ disk:old_2025:old_2025:2_AD/Archive/3KA:3KA:2_AD/Archive:bd69e4d1-e1cd-4076-a2f7
                                              licenseDir: URL(fileURLWithPath: "/nonexistent-dvs")) == "21.2.1")
     }
 }
+
+@Suite struct FormatWordingTests {
+    @Test func olderFormatIsCalledOld() throws {
+        let (home, prefs, _) = try fakeSetup(formatVersion: 15)
+        let r = scanAll(home: home, prefsDir: prefs)
+        #expect(r.report.warnings.contains { $0.contains("Старий формат") && $0.contains("15") })
+        let c = compatibilityChecks(r, resolveVersion: "21.2.2").first { $0.title == "Формат проєктів" }!
+        #expect(!c.ok && c.detail.contains("старіша"))
+    }
+
+    @Test func newerFormatIsCalledNew() throws {
+        let (home, prefs, _) = try fakeSetup(formatVersion: 18)
+        let r = scanAll(home: home, prefsDir: prefs)
+        #expect(r.report.warnings.contains { $0.contains("Новий формат") })
+    }
+}

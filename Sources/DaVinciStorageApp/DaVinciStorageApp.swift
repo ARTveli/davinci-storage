@@ -88,6 +88,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $model.confirming) { ConfirmSheet() }
         .sheet(isPresented: $model.showingCompatibility) { CompatibilitySheet().environmentObject(model) }
+        .sheet(isPresented: $model.showingArchive) { ArchiveSheet().environmentObject(model) }
         .alert("Готово", isPresented: Binding(get: { model.lastClean != nil }, set: { if !$0 { model.lastClean = nil } })) {
             Button("OK") { model.lastClean = nil }
         } message: {
@@ -231,7 +232,10 @@ struct StatusBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if model.isScanning {
+            if let a = model.archiving {
+                ProgressView().controlSize(.small)
+                Text("Архівую \(a)…").foregroundStyle(.secondary)
+            } else if model.isScanning {
                 ProgressView().controlSize(.small)
                 Text("Сканування…").foregroundStyle(.secondary)
             } else if model.selected.isEmpty {

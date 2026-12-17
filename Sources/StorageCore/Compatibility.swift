@@ -38,13 +38,20 @@ public func compatibilityChecks(_ r: ScanResult, resolveVersion: String) -> [Com
     let unknown = versions.subtracting(knownProjectFormats.map(String.init))
     checks.append(CompatibilityCheck(
         title: "Формат проєктів", ok: unknown.isEmpty,
-        detail: unknown.isEmpty ? "версія " + versions.sorted().joined(separator: ", ") + " — перевірена"
-            : "нова версія " + unknown.sorted().joined(separator: ", ")
-              + " (перевірено: " + knownProjectFormats.sorted().map(String.init).joined(separator: ", ") + ") — потрібне оновлення програми"))
+        detail: unknown.isEmpty ? "версія " + versions.sorted().joined(separator: ", ") + " — перевірена" : formatDetail(unknown)))
 
     checks.append(CompatibilityCheck(
         title: "Налаштування проєктів (zstd)", ok: Zstd.isAvailable,
         detail: Zstd.isAvailable ? "розпаковуються" : "libzstd не знайдено — встанови: brew install zstd"))
 
     return checks
+}
+
+private func formatDetail(_ unknown: Set<String>) -> String {
+    let (older, newer) = formatGroups(unknown)
+    let known = knownProjectFormats.sorted().map(String.init).joined(separator: ", ")
+    var parts: [String] = []
+    if !newer.isEmpty { parts.append("нова версія \(newer.joined(separator: ", ")) — потрібне оновлення програми") }
+    if !older.isEmpty { parts.append("старіша версія \(older.joined(separator: ", ")) — проєкти з давніших DaVinci, не відкриті в 21") }
+    return parts.joined(separator: "; ") + " (перевірено: \(known))"
 }

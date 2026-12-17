@@ -16,6 +16,14 @@ public struct ScanResult: Sendable {
 /// `SM_Project.ProjectVersion` values this app has been checked against (DaVinci Resolve 20–21.2.1).
 public let knownProjectFormats: Set<Int> = [17]
 
+/// Unknown formats split into older (projects from earlier DaVinci versions, not opened since) and newer/unreadable.
+func formatGroups(_ unknown: Set<String>) -> (older: [String], newer: [String]) {
+    let minKnown = knownProjectFormats.min() ?? 0
+    var older: [String] = [], newer: [String] = []
+    for v in unknown.sorted() { if let n = Int(v), n < minKnown { older.append(v) } else { newer.append(v) } }
+    return (older, newer)
+}
+
 public let defaultPrefsDir = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent("Library/Preferences/Blackmagic Design/DaVinci Resolve", isDirectory: true)
 
@@ -76,9 +84,16 @@ public func scanAll(home: URL = FileManager.default.homeDirectoryForCurrentUser,
     // A database format this app was not checked against: matching may be wrong, so the scan is uncertain.
     let formats = Set(projects.map { $0.formatVersion.map(String.init) ?? "невідома" })
         .subtracting(knownProjectFormats.map(String.init))
-    if !formats.isEmpty {
-        warnings.append("Новий формат проєктів DaVinci (версія \(formats.sorted().joined(separator: ", "))) — програма ще не перевірена з ним, "
+    let (older, newer) = formatGroups(formats)
+    if !newer.isEmpty {
+        warnings.append("Новий формат проєктів DaVinci (версія \(newer.joined(separator: ", "))) — програма ще не перевірена з ним, "
                         + "тому автовибір і «видалені» вимкнено. Запусти «Перевірка сумісності»")
+    }
+    if !older.isEmpty {
+        let libs = Set(projects.filter { p in older.contains(p.formatVersion.map(String.init) ?? "") }.map(\.library)).sorted()
+        warnings.append("Старий формат проєктів (версія \(older.joined(separator: ", "))) у базі \(libs.joined(separator: ", ")) — "
+                        + "ці проєкти ще не відкривались у DaVinci 21, тож програма не перевірена з ними; автовибір і «видалені» вимкнено. "
+                        + "Відкрий і збережи їх у DaVinci або відключи цю базу")
     }
     let locations = Locations.real(home: home, config: config)
     let items = scanStorage(locations, projects: projects, user: user)
